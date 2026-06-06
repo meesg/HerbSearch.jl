@@ -64,6 +64,7 @@ export
     optimal_program,
     suboptimal_program, UniformIterator,
     next_solution!, TopDownIterator,
+    fresh_complete_tree,
     UniformASPIterator,
     RandomIterator,
     BFSIterator,

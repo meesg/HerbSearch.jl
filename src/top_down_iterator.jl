@@ -131,7 +131,8 @@ Creates a breadth-first search iterator for traversing given a grammar, starting
 """ BFSIterator
 @programiterator mutable BFSIterator(
     uniform_solver_ref::Ref{Union{UniformSolver,Nothing}}=Ref(nothing),
-    insertion_counter::Int=0
+    insertion_counter::Int=0,
+    fresh_complete_tree::Bool=false,
 ) <: AbstractBFSIterator
 
 Base.@doc """
@@ -189,7 +190,8 @@ Creates a depth-first search iterator for traversing a given a grammar, starting
 """ DFSIterator
 @programiterator mutable DFSIterator(
     uniform_solver_ref::Ref{Union{UniformSolver,Nothing}}=Ref(nothing),
-    insertion_counter::Int=0
+    insertion_counter::Int=0,
+    fresh_complete_tree::Bool=false,
 ) <: AbstractDFSIterator
 
 Base.@doc """
@@ -257,6 +259,26 @@ abstract type ExpandFailureReason end
 struct LimitReached <: ExpandFailureReason end
 struct AlreadyComplete <: ExpandFailureReason end
 
+"""
+    fresh_complete_tree(iter::ProgramIterator) -> Bool
+
+Return whether the most recently yielded program came from a fresh
+[`_find_next_complete_tree`](@ref) discovery of a new fixed tree shape.
+
+Returns `false` for programs popped from the fixed-shape buffer or obtained
+by re-enqueueing a [`UniformIterator`](@ref). Iterators without a
+`fresh_complete_tree` field default to `true`.
+"""
+function fresh_complete_tree(iter::ProgramIterator)
+    return hasproperty(iter, :fresh_complete_tree) ? iter.fresh_complete_tree : true
+end
+
+function _set_fresh_complete_tree!(iter::TopDownIterator, fresh::Bool)
+    hasproperty(iter, :fresh_complete_tree) || return
+    iter.fresh_complete_tree = fresh
+    return nothing
+end
+
 
 """
     function Base.collect(iter::TopDownIterator)
@@ -319,6 +341,7 @@ function Base.iterate(iter::TopDownIterator, tup::Tuple{Vector{<:AbstractRuleNod
     @timeit_debug get_solver(iter).statistics "#CompleteTrees (by FixedShapedIterator)" begin end
     # iterating over fixed shaped trees using the FixedShapedIterator
     if !isempty(tup[1])
+        _set_fresh_complete_tree!(iter, false)
         return (pop!(tup[1]), tup)
     end
 
@@ -368,6 +391,7 @@ function _find_next_complete_tree(
     solution = next_solution!(uniform_iterator)
     if !isnothing(solution)
         push!(pq, uniform_iterator => priority_function(iter, get_grammar(solver), solution, priority_value, true))
+        _set_fresh_complete_tree!(iter, false)
         return (solution, pq)
     end
 end
@@ -409,6 +433,7 @@ function _decide_hole(
     solution = next_solution!(uniform_iterator)
     if !isnothing(solution)
         push!(pq, uniform_iterator => priority_function(iter, get_grammar(solver), solution, priority_value, true))
+        _set_fresh_complete_tree!(iter, true)
         return (solution, pq)
     end
 end
@@ -418,7 +443,8 @@ function _make_uniform_iterator(solver::Solver, iter::TopDownIterator)
 end
 
 function _make_uniform_iterator(::HerbStyle, solver::Solver, iter::TopDownIterator)
-    uniform_solver = UniformSolver(get_grammar(solver), get_tree(solver), with_statistics=solver.statistics)
+    uniform_solver = UniformSolver(get_grammar(solver), get_tree(solver);
+        with_statistics=solver.statistics)
     return UniformIterator(uniform_solver, iter)
 end
 

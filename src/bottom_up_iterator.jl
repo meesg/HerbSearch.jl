@@ -832,7 +832,9 @@ function Base.iterate(iter::BottomUpIterator, state::GenericBUState)
         keep = add_to_bank!(iter, next_program_address, program)
 
         if is_subdomain(program, state.starting_node)
-            uniform_solver = UniformSolver(get_grammar(solver), program, with_statistics=solver.statistics)
+            uniform_solver = UniformSolver(get_grammar(solver), program;
+                with_statistics=solver.statistics,
+                pruning_stats=get_pruning_stats(solver))
             new_state.current_uniform_iterator = UniformIterator(uniform_solver, iter)
             next_solution = next_solution!(new_state.current_uniform_iterator)
 
